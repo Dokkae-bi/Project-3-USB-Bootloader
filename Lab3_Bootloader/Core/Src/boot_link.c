@@ -7,11 +7,15 @@
 
 static boot_ring s_ring;
 static uint8_t   s_paused;
+static uint8_t   s_tx_pending;
+static uint8_t   s_tx_byte;
 
 void boot_link_init(void)
 {
   boot_ring_init(&s_ring);
   s_paused = 0;
+  s_tx_pending = 0;
+  s_tx_byte = 0;
 }
 
 /* Whole packets only. The endpoint is re-armed only while the ring still has a
@@ -40,16 +44,23 @@ void boot_link_service(void)
     s_paused = 0;
     boot_cdc_rearm();
   }
+
+  if (s_tx_pending) {
+    if (CDC_Transmit_FS(&s_tx_byte, 1u) == USBD_OK) {
+      s_tx_pending = 0;
+    }
+  }
 }
 
 int boot_link_send(uint8_t b)
 {
-  /* Static so the byte stays valid until the IN transfer completes; the status
-     bytes are sent far apart, so one buffer is enough. */
-  static uint8_t s_tx;
+  /* Keep the status byte pending until CDC confirms it accepted it. This
+     prevents a busy IN endpoint from silently losing R/K/E status bytes. */
+  s_tx_byte = b;
+  s_tx_pending = 1;
 
-  s_tx = b;
-  if (CDC_Transmit_FS(&s_tx, 1u) == USBD_OK) {
+  if (CDC_Transmit_FS(&s_tx_byte, 1u) == USBD_OK) {
+    s_tx_pending = 0;
     return 1;
   }
   return 0;
