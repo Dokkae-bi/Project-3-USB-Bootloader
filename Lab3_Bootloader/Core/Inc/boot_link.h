@@ -15,7 +15,8 @@ int  boot_link_pop(uint8_t *b);
 /* Re-arms the OUT endpoint once the ring has room again. Poll from the loop. */
 void boot_link_service(void);
 
-/* Sends one status byte. Returns 0 if the IN endpoint was still busy. */
+/* Queues one status byte and retries it from boot_link_service(). Returns 1
+   only if the IN endpoint accepted it immediately; 0 if a retry is pending. */
 int  boot_link_send(uint8_t b);
 
 /* Lives in USB_DEVICE/App/usbd_cdc_if.c, which owns the receive buffer. */
