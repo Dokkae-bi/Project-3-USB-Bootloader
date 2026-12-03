@@ -5,6 +5,34 @@ Demo video: https://youtube.com/shorts/1c4jDRNo6_M
 This repository contains the STM32L496 bootloader and a minimal blink
 application for a USB CDC firmware update demonstration.
 
+## How it works
+
+**Update mode.** After reset the bootloader enumerates as a USB CDC virtual COM
+port and waits 10 seconds for an update. If no transfer starts and a valid
+application is installed, it launches it. Pressing B1 while waiting launches
+the installed application immediately.
+
+**Receiving and flashing.** The host sends a 12-byte `FWUP` header (magic,
+payload length, CRC32) followed by the raw `.bin`. The length prefix tells the
+bootloader where the image ends, so there is no fixed image size. On a valid
+header it erases only the application region (480 pages, `0x08010000`
+onward, never the bootloader) and replies `R`. Incoming USB bytes go into a
+ring buffer in `CDC_Receive_FS()` and are drained in the main loop, which
+collects them into aligned 8-byte double words and programs each one. The last
+partial double word is padded with `0xFF`. When the whole payload has arrived,
+the bootloader recomputes the CRC32 from flash and replies `K` if it matches
+or `E` if not. If the ring fills, the USB endpoint is not re-armed, so the host
+is NAKed and slows down.
+
+**Jumping to the application.** B1 (after a verified update, or any time the
+bootloader is waiting) checks that the application's initial stack pointer and
+reset vector are valid. It then sets `SCB->VTOR` to `0x08010000`, loads `MSP`
+from the application's first vector, and branches to its reset handler.
+
+**Python script.** `tools/firmware_sender.py` finds the bootloader's serial
+port, builds the header from the file's size and CRC32, and sends it. It waits
+for `R`, streams the payload in 1 KB chunks, and then waits for `K` or `E`.
+
 ## Flash layout
 
 | Region | Address | Size |
