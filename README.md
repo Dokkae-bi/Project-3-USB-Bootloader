@@ -1,5 +1,7 @@
 # STM32L496 USB Bootloader
 
+Demo video: https://youtube.com/shorts/1c4jDRNo6_M
+
 This repository contains the STM32L496 bootloader and a minimal blink
 application for a USB CDC firmware update demonstration.
 
